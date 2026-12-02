@@ -94,9 +94,8 @@ pub(crate) struct Config {
     cargo_path: PathBuf,
     pub(crate) rustc_path: PathBuf,
     cache_bytes: u64,
-    /// A string of the form "core:/path/to/libstd-...so". This must be libstd that corresponds to
-    /// the rust compiler in `rustc_path` so must be updated whenever `rustc_path` is updated.
-    pub(crate) core_extern: OsString,
+    /// The standard-library shared object for `rustc_path`.
+    std_lib: PathBuf,
     /// The host target that we're compiling for. e.g. x86_64-unknown-linux-gnu
     pub(crate) target: String,
     pub(crate) allow_static_linking: bool,
@@ -120,7 +119,7 @@ fn create_initial_config(tmpdir: PathBuf, subprocess_path: PathBuf) -> Result<Co
 impl Config {
     pub fn new(tmpdir: PathBuf, subprocess_path: PathBuf) -> Result<Self> {
         let rustc_path = default_rustc_path()?;
-        let core_extern = core_extern(&rustc_path)?;
+        let std_lib = std_lib_path(&rustc_path)?;
         let target = get_host_target(Path::new(&rustc_path))?;
         Ok(Config {
             tmpdir,
@@ -140,7 +139,7 @@ impl Config {
             toolchain: String::new(),
             cargo_path: default_cargo_path()?,
             rustc_path,
-            core_extern,
+            std_lib,
             target,
             // Forcing dynamic linking causes hard-to-diagnose problems in some cases, so it's off
             // by default.
@@ -200,6 +199,8 @@ impl Config {
             rustflags.push(format!("-Zcodegen-backend={backend}"));
         }
 
+        let mut core_extern = OsString::from("core=");
+        core_extern.push(&self.std_lib);
         command
             .arg(command_name)
             .current_dir(self.crate_dir())
@@ -209,7 +210,7 @@ impl Config {
             .env("RUSTC", &self.rustc_path)
             .env("RUSTFLAGS", rustflags.join(" "))
             .envs(&self.build_envs)
-            .env(crate::module::CORE_EXTERN_ENV, &self.core_extern);
+            .env(crate::module::CORE_EXTERN_ENV, core_extern);
         if self.cache_bytes > 0 {
             command.env(crate::module::CACHE_ENABLED_ENV, "1");
             command.env(
@@ -373,25 +374,28 @@ impl EvalContext {
         Self::with_subprocess_command(std::process::Command::new(current_exe))
     }
 
-    fn apply_platform_specific_vars(config: &Config, command: &mut std::process::Command) {
-        if cfg!(not(windows)) {
-            return;
+    fn set_windows_dll_path(config: &Config, command: &mut Command) -> Result<()> {
+        // Windows uses PATH to find DLLs. MSYS2 keeps the std DLL in the target
+        // library directory, which can be outside the toolchain's bin directory.
+        let sysroot = Command::new(&config.rustc_path)
+            .args(["--print", "sysroot"])
+            .output()?;
+        anyhow::ensure!(
+            sysroot.status.success(),
+            "rustc --print sysroot failed: {}",
+            String::from_utf8_lossy(&sysroot.stderr)
+        );
+        let bin_dir = Path::new(std::str::from_utf8(&sysroot.stdout)?.trim()).join("bin");
+        let mut paths = vec![
+            config.deps_dir(),
+            config.std_lib.parent().unwrap().to_owned(),
+            bin_dir,
+        ];
+        if let Some(path) = std::env::var_os("PATH") {
+            paths.extend(std::env::split_paths(&path));
         }
-        // Windows doesn't support rpath, so we need to set PATH so that it
-        // knows where to find dlls.
-        let mut path_var_value = OsString::new();
-        path_var_value.push(config.deps_dir());
-        path_var_value.push(";");
-
-        let mut sysroot_command = std::process::Command::new("rustc");
-        sysroot_command.arg("--print").arg("sysroot");
-        path_var_value.push(format!(
-            "{}\\bin;",
-            String::from_utf8_lossy(&sysroot_command.output().unwrap().stdout).trim()
-        ));
-        path_var_value.push(std::env::var("PATH").unwrap_or_default());
-
-        command.env("PATH", path_var_value);
+        command.env("PATH", std::env::join_paths(paths)?);
+        Ok(())
     }
 
     #[doc(hidden)]
@@ -431,7 +435,9 @@ impl EvalContext {
         let mut initial_config =
             create_initial_config(tmpdir_path, subprocess_command.get_program().into())?;
         parsed_config.update_config(&mut initial_config)?;
-        Self::apply_platform_specific_vars(&initial_config, &mut subprocess_command);
+        if cfg!(windows) {
+            Self::set_windows_dll_path(&initial_config, &mut subprocess_command)?;
+        }
 
         let (stdout_sender, stdout_receiver) = crossbeam_channel::unbounded();
         let (stderr_sender, stderr_receiver) = crossbeam_channel::unbounded();
@@ -1381,7 +1387,7 @@ impl ContextState {
 
     pub fn set_toolchain(&mut self, value: &str) -> Result<()> {
         if let Some(rustc_path) = rustup_tool_path(Some(value), "rustc") {
-            self.config.core_extern = core_extern(&rustc_path)?;
+            self.config.std_lib = std_lib_path(&rustc_path)?;
             self.config.rustc_path = rustc_path;
         }
         if let Some(cargo_path) = rustup_tool_path(Some(value), "cargo") {
@@ -2130,13 +2136,6 @@ fn replace_reserved_words_in_type(ty: &str) -> String {
     static RESERVED_WORDS: Lazy<Regex> =
         Lazy::new(|| Regex::new("(^|:|<)(async|try)(>|$|:)").unwrap());
     RESERVED_WORDS.replace_all(ty, "${1}r#${2}${3}").to_string()
-}
-
-fn core_extern(rustc: &Path) -> Result<OsString> {
-    let std_lib = std_lib_path(rustc)?;
-    let mut result = OsString::from("core=");
-    result.push(std_lib.as_os_str());
-    Ok(result)
 }
 
 /// Returns the path to the shared object for the rust standard library.
