@@ -254,13 +254,15 @@ impl RustAnalyzer {
         }
 
         for (file_id, changed_file) in self.vfs.take_changes() {
-            let mut new_contents = None;
-            if let ra_vfs::Change::Create(v, _hash) | ra_vfs::Change::Modify(v, _hash) =
-                changed_file.change
-                && let Ok(text) = std::str::from_utf8(&v)
-            {
-                new_contents = Some(text.to_owned());
+            // set_source supplies the original text so completion and hover offsets include CRLF.
+            if file_id == self.source_file_id {
+                continue;
             }
+            let new_contents = match changed_file.change {
+                ra_vfs::Change::Create(ra_vfs::FileContents::Text { text, .. }, _)
+                | ra_vfs::Change::Modify(ra_vfs::FileContents::Text { text, .. }, _) => Some(text),
+                _ => None,
+            };
             change.change_file(file_id, new_contents);
         }
         change.set_roots(
@@ -319,6 +321,7 @@ impl RustAnalyzer {
             exclude_traits: &[],
             enable_auto_iter: true,
             enable_auto_await: true,
+            enable_auto_dyn: true,
             ra_fixture: RaFixtureConfig::default(),
             add_colons_to_module: true,
         };
@@ -620,6 +623,26 @@ mod test {
         assert_eq!(var_types["v1"].type_name, TypeName::named("u16"));
         assert!(!var_types.contains_key("v2"));
 
+        Ok(())
+    }
+
+    #[test]
+    fn completion_offsets_with_crlf() -> Result<()> {
+        let tmpdir = tempfile::tempdir()?;
+        let mut ra = RustAnalyzer::new(tmpdir.path())?;
+        ra.with_sysroot = false;
+        std::fs::write(
+            ra.cargo_toml_filename(),
+            "[package]\nname = \"foo\"\nversion = \"0.1.0\"\nedition = \"2024\"",
+        )?;
+        let source = "fn foo() {\r\n    let value = 1;\r\n    val\r\n}";
+        ra.set_source(source.to_owned())?;
+        let start = source.rfind("val").unwrap();
+        let end = start + "val".len();
+        let completions = ra.completions(end)?;
+        assert!(completions.completions.iter().any(|c| c.code == "value"));
+        assert_eq!(completions.start_offset, start);
+        assert_eq!(completions.end_offset, end);
         Ok(())
     }
 
