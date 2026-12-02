@@ -13,6 +13,7 @@ import_std = [
 [api.net]
 include = [
     "mio::net",
+    "rustix::net",
     "tokio::net",
 ]
 exclude = [
@@ -30,6 +31,7 @@ no_auto_detect = [
 
 [api.process]
 include = [
+    "omq-shm::process",
     "ra_ap_stdx::process",
     "rustix::process",
     "tokio::process",
@@ -40,6 +42,8 @@ no_auto_detect = [
 
 [api.signal]
 include = [
+    "ctrlc::signal",
+    "rustix::signal",
     "tokio::signal",
 ]
 
@@ -58,10 +62,6 @@ allow_unsafe = true
 
 [pkg.tokio-macros]
 allow_proc_macro = true
-
-[pkg.async-trait]
-allow_proc_macro = true
-allow_unsafe = true
 
 [pkg.wasm-bindgen-macro]
 allow_proc_macro = true
@@ -88,18 +88,11 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.proc-macro2.build]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.libc]
 allow_unsafe = true
 
 [pkg.libc.build]
-allow_apis = [
-    "process",
-]
 
 [pkg.bitflags]
 allow_unsafe = true
@@ -111,21 +104,11 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.autocfg]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.serde]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.serde.build]
-allow_apis = [
-    "process",
-]
 
 [pkg.pin-project-lite]
 allow_unsafe = true
@@ -153,18 +136,12 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.fst.build]
-allow_apis = [
-    "fs",
-]
 
 [pkg.parking_lot_core]
 allow_unsafe = true
 
 [pkg.ra_ap_stdx]
 allow_unsafe = true
-allow_apis = [
-    "process",
-]
 
 [pkg.perf-event-open-sys]
 allow_unsafe = true
@@ -189,9 +166,6 @@ allow_unsafe = true
 
 [pkg.ra_ap_paths]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.countme]
 allow_unsafe = true
@@ -225,7 +199,6 @@ allow_unsafe = true
 
 [pkg.rustix.build]
 allow_apis = [
-    "fs",
     "process",
 ]
 
@@ -249,21 +222,12 @@ allow_unsafe = true
 allow_unsafe = true
 allow_apis = [
     "fs",
-    "process",
 ]
 
 [pkg.mio]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-    "net",
-]
 
 [pkg.thiserror.build]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.itoa]
 allow_unsafe = true
@@ -276,14 +240,8 @@ allow_unsafe = true
 
 [pkg.camino]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.camino.build]
-allow_apis = [
-    "process",
-]
 
 [pkg.num-traits]
 allow_unsafe = true
@@ -303,10 +261,6 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.anyhow.build]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.form_urlencoded]
 allow_unsafe = true
@@ -321,9 +275,6 @@ allow_unsafe = true
 
 [pkg.getrandom]
 allow_unsafe = true
-build.allow_apis = [
-    "process",
-]
 
 [pkg.which]
 allow_unsafe = true
@@ -360,9 +311,6 @@ allow_unsafe = true
 
 [pkg.dirs-sys]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.evcxr]
 allow_apis = [
@@ -372,9 +320,6 @@ allow_apis = [
 allow_unsafe = true
 
 [pkg.evcxr.build]
-allow_apis = [
-    "fs",
-]
 
 [pkg.addr2line]
 allow_unsafe = true
@@ -393,15 +338,9 @@ allow_unsafe = true
 
 [pkg.futures-util]
 allow_unsafe = true
-allow_apis = [
-    "net",
-]
 
 [pkg.object]
 allow_unsafe = true
-build.allow_apis = [
-    "process",
-]
 
 [pkg.slab]
 allow_unsafe = true
@@ -410,9 +349,6 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.libloading]
-allow_unsafe = true
-
-[pkg.json]
 allow_unsafe = true
 
 [pkg.anstyle-parse]
@@ -426,9 +362,6 @@ allow_unsafe = true
 
 [pkg.crc32fast]
 allow_unsafe = true
-build.allow_apis = [
-    "process",
-]
 
 [pkg.anstream]
 allow_unsafe = true
@@ -454,14 +387,8 @@ allow_apis = [
 [pkg.block-buffer]
 allow_unsafe = true
 
-[pkg.signal-hook-registry]
-allow_unsafe = true
-
 [pkg.socket2]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.ra_ap_syntax]
 allow_unsafe = true
@@ -472,12 +399,6 @@ allow_unsafe = true
 [pkg.clap_lex]
 allow_unsafe = true
 
-[pkg.ppv-lite86]
-allow_unsafe = true
-
-[pkg.rand_chacha]
-allow_unsafe = true
-
 [pkg.crossbeam-queue]
 allow_unsafe = true
 
@@ -485,7 +406,6 @@ allow_unsafe = true
 allow_unsafe = true
 allow_apis = [
     "fs",
-    "nix",
 ]
 
 [pkg.buffer-redux]
@@ -523,9 +443,6 @@ allow_unsafe = true
 
 [pkg.image]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-]
 
 [pkg.tokio-util]
 allow_unsafe = true
@@ -546,43 +463,19 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.print_performance_info]
-allow_apis = [
-    "process",
-]
 
 [pkg.walkdir]
-allow_apis = [
-    "fs",
-]
 
 [pkg.ra_ap_vfs-notify]
-allow_apis = [
-    "fs",
-]
 
 [pkg.notify]
-allow_apis = [
-    "fs",
-]
 
 [pkg.cargo_metadata]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.ra_ap_project_model]
-allow_apis = [
-    "fs",
-    "process",
-]
 allow_unsafe = true
 
 [pkg.ra_ap_toolchain]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.home]
 
@@ -592,9 +485,6 @@ allow_unsafe = true
 [pkg.libmimalloc-sys.build]
 allow_build_instructions = [
     "cargo:rustc-link-*",
-]
-allow_apis = [
-    "fs",
 ]
 
 [pkg.arc-swap]
@@ -610,23 +500,14 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.omq-proto]
-allow_apis = [
-    "fs",
-]
 
 [pkg.omq-shm]
 allow_unsafe = true
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.omq-tokio]
 allow_apis = [
     "fs",
     "net",
-    "nix",
-    "process",
 ]
 
 [pkg.patricia_tree]
@@ -639,31 +520,20 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.clap_builder]
-allow_apis = [
-    "fs",
-]
 
 [pkg.evcxr_repl]
 allow_apis = [
-    "fs",
     "process",
 ]
 
 [pkg.evcxr_jupyter]
 allow_apis = [
-    "fs",
     "process",
 ]
 
 [pkg.tempfile]
-allow_apis = [
-    "fs",
-]
 
 [pkg.dirs]
-allow_apis = [
-    "fs",
-]
 
 [pkg.triomphe]
 allow_unsafe = true
@@ -699,19 +569,8 @@ allow_unsafe = true
 [pkg.ra_ap_span]
 allow_unsafe = true
 
-[pkg.zerocopy-derive]
-allow_proc_macro = true
-allow_unsafe = true
-
 [pkg.shlex]
 allow_unsafe = true
-
-[pkg.zerocopy]
-allow_unsafe = true
-build.allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.memoffset]
 allow_unsafe = true
@@ -723,9 +582,6 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.notify-types]
-allow_apis = [
-    "fs",
-]
 
 [pkg.salsa-macros]
 allow_proc_macro = true
@@ -734,9 +590,6 @@ allow_apis = [
 ]
 allow_unsafe = true
 
-[pkg.ra_ap_query-group-macro]
-allow_proc_macro = true
-
 [pkg.foldhash]
 allow_unsafe = true
 
@@ -744,9 +597,6 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.portable-atomic]
-build.allow_apis = [
-    "process",
-]
 allow_unsafe = true
 
 [pkg.boxcar]
@@ -831,22 +681,12 @@ allow_proc_macro = true
 
 [pkg.rustversion]
 allow_proc_macro = true
-build.allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.windows-implement]
 allow_proc_macro = true
 
 [pkg.intrusive-collections]
 allow_unsafe = true
-
-[pkg.typeid]
-allow_unsafe = true
-build.allow_apis = [
-    "process",
-]
 
 [pkg.toml_parser]
 allow_unsafe = true
@@ -881,28 +721,18 @@ allow_unsafe = true
 
 [pkg.zmij]
 allow_unsafe = true
-build.allow_apis = [
-    "process",
-]
 
 [pkg.tracing-log]
 allow_unsafe = true
 
 [pkg.find-msvc-tools]
 allow_unsafe = true
-from.build.allow_apis = [
-    "fs",
-]
 
 [pkg.errno]
 allow_unsafe = true
 
 [pkg.serde_core]
 allow_unsafe = true
-build.allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.url]
 allow_unsafe = true
@@ -926,15 +756,6 @@ allow_unsafe = true
 allow_unsafe = true
 
 [pkg.quote]
-build.allow_apis = [
-    "process",
-]
-
-[pkg.temp-dir]
-allow_apis = [
-    "fs",
-    "process",
-]
 
 [pkg.pulldown-cmark-escape]
 allow_unsafe = true
@@ -945,20 +766,26 @@ allow_unsafe = true
 [pkg.const-oid]
 allow_unsafe = true
 
-[pkg.saa]
-allow_unsafe = true
-
 [pkg.hybrid-array]
-allow_unsafe = true
-
-[pkg.sdd]
-allow_unsafe = true
-
-[pkg.scc]
 allow_unsafe = true
 
 [pkg.pxfm]
 allow_unsafe = true
 
 [pkg.moxcms]
+allow_unsafe = true
+
+[pkg.base64]
+allow_unsafe = true
+
+[pkg.ra_ap_vfs]
+allow_unsafe = true
+
+[pkg.ra_ap_tt]
+allow_unsafe = true
+
+[pkg.ra_ap_hir_expand]
+allow_unsafe = true
+
+[pkg.ra_ap_hir]
 allow_unsafe = true
