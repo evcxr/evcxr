@@ -969,6 +969,19 @@ fn simple_completions(ctx: &mut CommandContext, code: &str) -> HashSet<String> {
 }
 
 #[test]
+fn completion_before_any_variable_declaration() {
+    // Use a fresh evaluator so no earlier test can load the workspace first.
+    let (mut context, _outputs) = new_command_context_and_outputs();
+    assert_eq!(eval!(context, 1 + 1), text_plain("2"));
+    let completions = simple_completions(&mut context, "String::new().is_emp");
+    assert!(
+        completions
+            .iter()
+            .any(|completion| completion.starts_with("is_empty"))
+    );
+}
+
+#[test]
 fn code_completion() {
     let mut ctx = new_context();
     // This first bit of code that we execute serves two purposes. Firstly, it's

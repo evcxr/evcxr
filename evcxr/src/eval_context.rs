@@ -716,7 +716,15 @@ impl EvalContext {
     ) -> Result<EvalOutputs, Error> {
         self.write_cargo_toml(state)?;
         let analysis_code = state.analysis_code(user_code.clone());
-        if let Err(errors) = self.fix_variable_types(state, analysis_code) {
+        // Rustc can evaluate cells that declare no REPL variables without a
+        // Rust Analyzer workspace. Retain the old path for every top-level let,
+        // including destructuring patterns.
+        if code_info
+            .nodes
+            .iter()
+            .any(|node| ast::LetStmt::can_cast(node.kind()))
+            && let Err(errors) = self.fix_variable_types(state, analysis_code)
+        {
             let mut check_res = self.check(user_code.clone(), state.clone(), code_info)?;
             if !check_res.is_empty() {
                 // Do one round of trying to fix errors, otherwise code like the following can end
