@@ -12,6 +12,7 @@ use crate::code_block::CodeKind;
 use crate::code_block::Segment;
 use crate::code_block::UserCodeInfo;
 use crate::crate_config::ExternalCrate;
+use crate::crate_config::escape_toml_string;
 use crate::errors::CompilationError;
 use crate::errors::Error;
 use crate::errors::Span;
@@ -1433,6 +1434,15 @@ impl ContextState {
     pub fn add_local_dep(&mut self, dep: &str) -> Result<(), Error> {
         let name = cargo_metadata::parse_crate_name(dep)?;
         self.add_dep(&name, &format!("{{ path = \"{dep}\" }}"))
+    }
+
+    /// Adds a package from the workspace that contains the current directory. If no name is supplied,
+    /// adds the package that the current directory belongs to.
+    pub fn add_workspace_dep(&mut self, package: Option<&str>) -> Result<(), Error> {
+        let (name, path) =
+            cargo_metadata::find_local_package(&self.config, &std::env::current_dir()?, package)?;
+        let path = escape_toml_string(&path.to_string_lossy());
+        self.add_dep(&name, &format!("{{ path = \"{path}\" }}"))
     }
 
     /// Clears fields that aren't useful for inclusion in bug reports and which might give away

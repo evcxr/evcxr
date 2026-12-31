@@ -729,6 +729,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "regex",
  "rustyline",
+ "tempfile",
  "unicode-segmentation",
  "unicode-xid",
  "yansi",

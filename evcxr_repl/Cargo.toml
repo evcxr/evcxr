@@ -27,3 +27,6 @@ yansi = "1.0.1"
 ariadne = "0.6.0"
 anyhow = "1.0.33"
 ctrlc = "3.2.3"
+
+[dev-dependencies]
+tempfile = "3.1.0"

@@ -13,6 +13,8 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::path::Path;
+use std::path::PathBuf;
 
 /// Returns the library names for the direct dependencies of the crate rooted at
 /// the specified path.
@@ -132,6 +134,72 @@ fn library_names_from_metadata(metadata: &str) -> Result<Vec<String>> {
     Ok(library_names)
 }
 
+/// Returns the name and directory of a package in the workspace that contains `dir`. If `package` is
+/// `None`, then that's the package that Cargo commands run from `dir` would use.
+pub(crate) fn find_local_package(
+    config: &Config,
+    dir: &Path,
+    package: Option<&str>,
+) -> Result<(String, PathBuf)> {
+    let run_cargo = |command: &str, args: &[&str]| -> Result<String> {
+        let output = config
+            .cargo_command(command)
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .with_context(|| format!("Error running cargo {command}"))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            bail!("{}", stderr.trim_start_matches("error: ").trim_end());
+        }
+        Ok(String::from_utf8(output.stdout)?)
+    };
+
+    let metadata: Value = serde_json::from_str(&run_cargo(
+        "metadata",
+        &["--no-deps", "--format-version=1"],
+    )?)?;
+    let packages: Vec<(&str, &str)> = metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| Some((p["name"].as_str()?, p["manifest_path"].as_str()?)))
+        .collect();
+    let available = || {
+        let names: Vec<&str> = packages.iter().map(|(name, _)| *name).collect();
+        names.join(", ")
+    };
+
+    let (name, manifest_path) = if let Some(package) = package {
+        packages
+            .iter()
+            .find(|(name, _)| *name == package)
+            .with_context(|| {
+                format!(
+                    "Package `{package}` not found in workspace. Available packages: {}",
+                    available()
+                )
+            })?
+    } else {
+        let current = run_cargo("locate-project", &["--message-format=plain"])?;
+        let current = current.trim_end();
+        packages
+            .iter()
+            .find(|(_, manifest_path)| Path::new(manifest_path) == Path::new(current))
+            .with_context(|| {
+                format!(
+                    "`{current}` is a virtual workspace, so a package name is needed. \
+                     Available packages: {}",
+                    available()
+                )
+            })?
+    };
+    let package_dir = Path::new(manifest_path)
+        .parent()
+        .context("Manifest path has no parent")?;
+    Ok(((*name).to_owned(), package_dir.to_owned()))
+}
+
 /// Match the pattern or return an error.
 macro_rules! prism {
     ($pattern:path, $rhs:expr, $msg:literal) => {
@@ -172,8 +240,6 @@ mod tests {
     use super::*;
     use crate::eval_context::Config;
     use anyhow::Result;
-    use std::path::Path;
-    use std::path::PathBuf;
 
     #[test]
     fn test_library_names_from_metadata() {
@@ -251,6 +317,47 @@ mod tests {
                 .to_string()
                 .contains("no_such_feature")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn local_packages() -> Result<()> {
+        let tempdir = tempfile::tempdir()?;
+        // Cargo reports canonical paths, but without the `\\?\` prefix that we'd get on Windows.
+        let root = if cfg!(windows) {
+            tempdir.path().to_owned()
+        } else {
+            tempdir.path().canonicalize()?
+        };
+        let config = Config::new(root.clone(), PathBuf::from("/dummy_evcxr_bin"))?;
+        let find = |dir: &Path, package| {
+            find_local_package(&config, dir, package).map_err(|error| error.to_string())
+        };
+        let crate1 = root.join("crate1");
+        let crate2 = root.join("dir with spaces").join("crate2");
+
+        assert!(find(&root, None).unwrap_err().contains("Cargo.toml"));
+
+        create_crate(&crate1, "crate1", "")?;
+        create_crate(&crate2, "crate-2", "")?;
+        std::fs::write(
+            root.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crate1\", \"dir with spaces/crate2\"]\n",
+        )?;
+        let found1 = Ok(("crate1".to_owned(), crate1.clone()));
+        let found2 = Ok(("crate-2".to_owned(), crate2.clone()));
+
+        assert_eq!(find(&crate1, None), found1);
+        assert_eq!(find(&crate2.join("src"), None), found2);
+        assert_eq!(find(&root, Some("crate1")), found1);
+        assert_eq!(find(&crate1, Some("crate-2")), found2);
+
+        let error = find(&root, None).unwrap_err();
+        assert!(error.contains("virtual workspace"), "{error}");
+        assert!(error.contains("crate1, crate-2"), "{error}");
+        let error = find(&root, Some("crate3")).unwrap_err();
+        assert!(error.contains("`crate3` not found"), "{error}");
+        assert!(error.contains("crate1, crate-2"), "{error}");
         Ok(())
     }
 }
