@@ -57,6 +57,14 @@ Alternatively you can use a shorter form:
 >> :dep /path/to/crate
 ```
 
+If you started evcxr from the directory of a crate, you can also let Cargo find the path. With a
+name, this works from anywhere in the crate's workspace:
+
+```
+>> :local_dep
+>> :local_dep another_workspace_member
+```
+
 It will even automatically update when you save your files!
 
 There are many other options that can be specified. See Cargo's [official dependency
@@ -286,6 +294,7 @@ And here are the supported Evcxr commands:
 * `:help`             View the help message
 * `:last_compile_dir` Print the directory in which we last compiled
 * `:last_error_json`  Print the last compilation error as JSON (for debugging)
+* `:local_dep`        Add the current package, or the named package from the current workspace
 * `:load_config`      Reloads startup configuration files. Accepts optional flag `--quiet` to suppress logging.
 * `:quit`             Quit evaluation and exit
 * `:type` | `:t`      Show variable type

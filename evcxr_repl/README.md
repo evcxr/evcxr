@@ -48,6 +48,16 @@ Welcome to evcxr. For help, type :help
 >> 
 ```
 
+To try out a crate that you're working on, start the REPL from the crate's directory with `--local`,
+or from anywhere in its workspace with `--package` (or `-p`) and the name of the package:
+```sh
+$ evcxr --local
+$ evcxr -p my_crate
+```
+
+Once the REPL has started, you can do the same with
+[`:local_dep`](https://github.com/evcxr/evcxr/blob/main/COMMON.md).
+
 ## Completion Type
 
 Evcxr supports two modes of tab completion:

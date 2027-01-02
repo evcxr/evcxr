@@ -471,6 +471,15 @@ Panic detected. Here's some useful information if you're filing a bug report.
                 |_ctx, state, args| process_dep_command(state, args),
             ),
             AvailableCommand::new(
+                ":local_dep",
+                "Add the current package, or the named package from the current workspace",
+                |_ctx, state, args| {
+                    let package = args.as_deref().map(str::trim).filter(|arg| !arg.is_empty());
+                    state.add_workspace_dep(package)?;
+                    Ok(EvalOutputs::new())
+                },
+            ),
+            AvailableCommand::new(
                 ":show_deps",
                 "Show the current dependencies",
                 |_ctx, state, _args| process_show_deps_command(state),

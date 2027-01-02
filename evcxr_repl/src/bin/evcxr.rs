@@ -9,6 +9,7 @@ use anyhow::Result;
 use ariadne::sources;
 use clap::Parser;
 use clap::ValueEnum;
+use clap::builder::NonEmptyStringValueParser;
 use evcxr::CommandContext;
 use evcxr::CompilationError;
 use evcxr::Error;
@@ -140,6 +141,36 @@ impl Repl {
         Ok(())
     }
 
+    /// Adds a dependency on the current package, or on the named package from the current workspace.
+    fn add_local_dep(&mut self, package: Option<&str>) -> Result<(), Error> {
+        let command = match package {
+            Some(package) => format!(":local_dep {package}"),
+            None => ":local_dep".to_owned(),
+        };
+        let result = match &mut *self.command_context.lock() {
+            Ok(context) => context.execute(&command),
+            Err(error) => return Err(error.clone()),
+        };
+        match result {
+            Ok(_) => Ok(()),
+            Err(Error::CompilationErrors(errors)) => {
+                // Errors in the crate itself need the location that's in the rendered error.
+                let messages: Vec<String> = errors
+                    .iter()
+                    .map(|error| {
+                        if error.is_from_user_code() {
+                            error.message()
+                        } else {
+                            error.rendered()
+                        }
+                    })
+                    .collect();
+                Err(Error::from(messages.join("\n")))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn display_errors(&mut self, source: &str, errors: Vec<CompilationError>) {
         let mut last_span_lines: &Vec<String> = &vec![];
         for error in &errors {
@@ -260,6 +291,14 @@ struct Options {
     #[clap(long, default_value = "emacs")]
     edit_mode: EditMode,
 
+    /// Make the crate in the current directory available, as if by `:local_dep`
+    #[clap(long, conflicts_with = "package")]
+    local: bool,
+
+    /// Make the specified package from the current workspace available, as if by `:local_dep NAME`
+    #[clap(long, short, value_name = "NAME", value_parser = NonEmptyStringValueParser::new())]
+    package: Option<String>,
+
     /// Extra arguments; ignored, but show up in std::env::args() which is passed to the subprocess
     /// (see child_process.rs).
     _extra_args: Vec<String>,
@@ -315,6 +354,9 @@ fn main() -> Result<()> {
     editor.set_helper(Some(EvcxrRustylineHelper::new(Arc::clone(
         &repl.command_context,
     ))));
+    if options.local || options.package.is_some() {
+        repl.add_local_dep(options.package.as_deref())?;
+    }
     let mut opt_history_file = None;
     let config_dir = evcxr::config_dir();
     if let Some(config_dir) = &config_dir {
